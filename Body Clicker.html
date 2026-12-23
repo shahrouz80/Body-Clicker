@@ -1,0 +1,581 @@
+<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BODY CLICKER 3D</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#10131a;color:#fff;font-family:Tahoma,Arial}
+main{max-width:480px;height:100%;margin:auto;padding:7px;display:flex;flex-direction:column;gap:5px;background:#171c26}
+header{display:flex;align-items:center;justify-content:space-between;text-align:center}
+h1{font-size:17px;margin:2px;color:#65e6a3}small{font-size:9px;color:#9ba6b8}
+.panel{display:grid;gap:5px;background:#222a38;border:1px solid #303a4b;border-radius:10px;padding:6px;font-size:9px}
+#info{grid-template-columns:1fr 1fr 1.4fr;text-align:center}#stats{grid-template-columns:1fr 1fr}
+.panel div{background:#171e29;border-radius:7px;padding:3px 6px}.panel b{display:block;font-size:12px}
+.track{height:8px;background:#10151e;border-radius:20px;overflow:hidden;margin:3px 0 0}.track i{display:block;height:100%}
+#characterBox{flex:1;min-height:220px;position:relative;overflow:hidden;background:radial-gradient(ellipse,#303c50,#1c2330 70%);border-radius:12px;border:1px solid #3b4658}
+#characterBox svg,#torso{display:none}
+button{border:0;border-radius:8px;padding:8px 5px;font:bold 10px Tahoma;color:#fff;background:#34445d;touch-action:manipulation;user-select:none;box-shadow:inset 0 2px 0 #fff5,inset 0 -5px 0 #0006,0 4px 6px #0008}
+button:active{filter:brightness(1.25)}
+.circle{position:absolute;top:5px;width:60px;height:60px;border-radius:50%;z-index:3}
+.side{position:absolute;top:45%;transform:translateY(-50%);width:80px;display:flex;flex-direction:column;gap:6px;z-index:3}
+.p{background:#7b39b8}
+.actions{position:absolute;bottom:22px;left:2%;width:96%;display:grid;grid-template-columns:1fr 64px 64px 1fr;gap:6px;align-items:center;z-index:3}
+.actions button{min-height:60px;font-size:14px}.breath{height:64px;font-size:10px!important;border-radius:50%;touch-action:none}
+#msg{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;background:#000c;border-radius:10px;padding:2px 10px;text-align:center;font-size:11px;font-weight:bold;color:#ffe27a;z-index:3}#msg:empty{display:none}
+#shop{display:none;position:fixed;inset:10% 10px;max-width:420px;margin:auto;overflow:auto;background:#1c2431;border:1px solid #53627a;border-radius:14px;padding:12px;z-index:5;flex-direction:column;gap:8px}
+</style></head><body><main>
+<header><button style="background:#a83242" onclick="reset(this)">🔄 ریست</button><div><h1>💪 BODY CLICKER</h1><small>مسیر تبدیل شدن به یک بدنساز حرفه‌ای</small></div><button onclick="save();say('پیشرفت ذخیره شد؛ می‌توانی صفحه را ببندی')">🚪 خروج</button></header>
+<div class="panel" id="info"></div><div class="panel" id="stats"></div>
+<div id="characterBox"><svg></svg><i id="torso"></i>
+<button class="circle p" style="right:5px;top:72px" onclick="openShop(0)">💊<br>خرید مکمل</button>
+<button class="circle" style="right:5px;background:#168d66" onclick="openShop(1)">🍽️<br>رستوران</button>
+<button class="circle" style="right:5px;top:139px;background:#168dca" onclick="doctor()">🩺<br>معاینه دکتر</button>
+<div class="side" style="left:4px"><button class="p" onclick="look('o')">👕 لباس</button><button onclick="look('p')">👖 شلوار</button><button style="background:#68472e" onclick="look('n')">🚫 بدون لباس</button><button style="background:#2467d8" onclick="s.shoe=(s.shoe+1)%4;say(['پابرهنه','کتونی','دمپایی','کفش رسمی'][s.shoe]);save()">👟 کفش</button><button style="background:#8a6d12" onclick="s.glasses=(s.glasses+1)%3;say(['بدون عینک','عینک طبی','عینک آفتابی'][s.glasses]);save()">👓 عینک</button><button style="background:#8a6d12" onclick="s.neck^=1;save()">📿 گردن‌بند</button><button style="background:#8a6d12" onclick="s.hat^=1;save()">🧢 کلاه</button><button style="background:#8a6d12" onclick="s.hband^=1;save()">🎽 هدبند</button></div>
+<div class="side" style="right:4px;top:55%"><button class="p" onclick="look('h')">💇 مدل مو</button><button onclick="look('b')">🧔 ریش و سبیل</button></div>
+<div class="actions"><button style="background:#d93445" onclick="train()">🏋️ تمرین کن</button><button class="breath">🌬️<br>همزمان</button><button class="breath">🌬️<br>همزمان</button><button style="background:#1676d2" onclick="cardio()">🏃 هوازی</button></div>
+<div id="msg" role="status"></div></div></main><div id="shop"></div>
+<script>
+const $=i=>document.getElementById(i),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const outfits=[["#2580bb","tee"],["#d83245","tee"],["#20232a","tee"],["#19845c","long"],["#e8e8e8","long"],["#d18a28","vest"],["#773caa","tank"],["#c49a32","tee"]].map(([color,type])=>({color,type}));
+const pantsOptions=["#303c4c","#171a22","#68717c","#822b38","#d7dce2"].map(color=>({color}));
+const facialHairModes=[{beard:0,mustache:0},{beard:1,mustache:0},{beard:0,mustache:1},{beard:1,mustache:1}];
+const fresh={money:0,energy:100,muscle:0,fat:50,health:80,workouts:0,outfitIndex:0,pantsIndex:0,hairIndex:0,clothesOn:true,facialHairMode:0,creatine:0,protein:0,glutamine:0,burner:0,boost:0,glasses:0,neck:0,hat:0,hband:0,shoe:1,bg:0};
+let s={...fresh};
+try{Object.assign(s,JSON.parse(localStorage.getItem("bc3d")))}catch(e){}
+for(const k in fresh)Object.defineProperty(window,k,{get:()=>s[k]});
+let sayT;const say=t=>{if(!/خسته|تمرین‌زده|مریض|عضله‌سوزی|معاینه|سلامتت خوبه|فعال شد|خوردی/.test(t))return;$("msg").textContent=t;clearTimeout(sayT);sayT=setTimeout(()=>$("msg").textContent="",4000)};
+const save=()=>{try{localStorage.setItem("bc3d",JSON.stringify(s))}catch(e){}};
+function render(){
+const ranks=[[50,"بی‌عرضه"],[150,"تازه‌وارد"],[300,"تازه‌کار"],[500,"مبتدی"],[800,"علاقه‌مند"],[1200,"ورزشکار"],[1700,"ورزشکار جدی"],[2400,"بدنساز آماتور"],[3200,"بدنساز"],[4200,"بدنساز باتجربه"],[5500,"نیمه‌حرفه‌ای"],[7000,"حرفه‌ای"],[9000,"قهرمان باشگاه"],[11500,"قهرمان شهر"],[14500,"قهرمان استان"],[18000,"قهرمان کشور"],[23000,"قهرمان آسیا"],[30000,"قهرمان جهان"],[40000,"مستر المپیا"],[1e9,"افسانه بدنسازی"]];
+const sup=[["creatine","⚡ کراتین"],["protein","🥛 وی"],["glutamine","💧 گلوتامین"],["burner","🔥 چربی‌سوز"],["amino","🧬 آمینو"]].filter(x=>s[x[0]]>0).map(x=>x[1]+" "+Math.ceil(s[x[0]])+"%").join(" | ");
+$("info").innerHTML=`<div>💰 پول<b>${Math.floor(s.money)}</b></div><div>🏋️ تمرین‌ها<b>${s.workouts}</b></div><div>🏆 لقب<b>${ranks.find(r=>s.workouts<r[0])[1]}</b></div>`;
+$("stats").innerHTML=[["⚡ استقامت",s.energy>200?s.energy-200:s.energy>100?s.energy-100:s.energy,100,s.energy>200?"#168bff":s.energy>100?"#facc15":"#ef4444"],["🔥 چربی بدن",s.fat,100,"#ead2a2"],["💪 عضله‌سازی",s.muscle,300,"#98633c"],["❤️ سلامت قلب",s.health,100,"#35d879"]].map(([n,v,m,c])=>`<div>${n} ${Math.max(0,v).toFixed(m===300||n.includes("چربی")||n.includes("قلب")?2:0)}${m===300?"":"%"}<p class="track"><i style="width:${Math.max(0,v)/m*100}%;background:${c}"></i></p></div>`).join("")+(sup?`<div style="grid-column:1/-1">${sup}</div>`:"");
+}
+function flex(){$("torso").className="workout-flex";setTimeout(()=>$("torso").className="",400)}
+function work(){if(s.energy<3){say("خسته‌ای! دو دکمهٔ نفس را نگه دار");return false}s.energy-=3;s.money+=2;s.workouts++;flex();return true}
+function pop(t,c){const e=document.createElement("b");e.textContent=t;
+e.style.cssText=`position:absolute;top:45%;left:0;right:0;margin:auto;width:max-content;max-width:96%;z-index:4;pointer-events:none;font-size:13px;background:#000b;padding:3px 9px;border-radius:9px;white-space:nowrap;color:${c};text-shadow:0 2px 5px #000`;
+$("characterBox").appendChild(e);
+e.animate([{opacity:1,transform:"translateY(0)"},{opacity:0,transform:"translateY(-70px)"}],1100).onfinish=()=>e.remove()}
+function train(){if(!work())return;
+const g=.08*(1-s.muscle/400)*(s.protein?1.5:1)*(s.creatine?1.25:1)*(s.health<=30?.3:1);
+s.muscle=clamp(s.muscle+g,0,300);pop("💪 عضله +"+g.toFixed(3),"#65f0a6");say("عضله +"+g.toFixed(3));render();save()}
+function cardio(){if(!work())return;
+const loss=Math.min(s.fat-5,.06*(s.fat<15?.4:1)*(s.burner?1.5:1)),heal=s.health<=30?.12:.25;
+s.fat-=Math.max(0,loss);s.boost=Math.min(10,s.boost+heal);
+const t=`🔥 چربی -${Math.max(0,loss).toFixed(3)} | ❤️ قلب +${heal.toFixed(2)}`;pop(t,"#ffdc9b");say(t);render();save()}
+const items=[[["creatine","⚡ کراتین",35],["protein","🥛 پروتئین وی",40],["glutamine","💧 گلوتامین",30],["burner","🔥 چربی‌سوز",45]],
+[["🐟 ماهی",22,.75,.4,-.15],["🍗 مرغ",18,.5,.4,0],["🥚 تخم‌مرغ",12,.5,.25,0],["🫘 حبوبات",14,.75,.25,-.1],["🥗 سالاد",9,1.25,0,-.35],["🥦 سبزیجات",11,1,0,-.25],["🍎 میوه",10,.75,0,-.15],["🍕 پیتزا",15,-12,.05,2],["🍔 برگر",17,-15,.05,2.5],["🍟 سیب‌زمینی",12,-13,0,2]]];
+function openShop(t){
+const box=$("shop");box.innerHTML="";box.style.display="flex";
+const add=(label,fn)=>{const b=document.createElement("button");b.textContent=label;b.onclick=fn;box.appendChild(b)};
+items[t].forEach(it=>{const name=t?it[0]:it[1],price=t?it[1]:it[2];add(name+" · "+price+" پول",()=>{
+if(s.money>=price)tone([1318,1760,2093],.12);
+if(s.money<price)return void(box.style.display="none",say("پول کافی نداری"));
+s.money-=price;
+if(t){s.health=clamp(s.health+it[2],-5,100);s.muscle=clamp(s.muscle+it[3]*.1,0,300);s.fat=clamp(s.fat+it[4],0,100)}else s[it[0]]=100;
+say(name+" مصرف شد");render();save()})});
+const x=document.createElement("button");x.textContent="✖";x.setAttribute("aria-label","بستن");
+x.style.cssText="position:sticky;top:0;align-self:flex-end;flex:0 0 38px;width:38px;border-radius:50%;background:#e01e37;font-size:17px";
+x.onclick=()=>box.style.display="none";box.prepend(x);
+}
+function doctor(){if(s.health>=80)return say("سلامتت خوبه");if(s.money<100)return say("معاینه ۱۰۰ پول هزینه دارد");s.money-=100;s.health=80;say("🩺 معاینه کامل شد");render()}
+function look(k){
+if(k==="o"){s.clothesOn=true;s.outfitIndex=(s.outfitIndex+1)%outfits.length}
+if(k==="p"){s.clothesOn=true;s.pantsIndex=(s.pantsIndex+1)%pantsOptions.length}
+if(k==="n")s.clothesOn=false;
+if(k==="h")s.hairIndex=(s.hairIndex+1)%6;
+if(k==="b")s.facialHairMode=(s.facialHairMode+1)%4;
+save();
+}
+function reset(b){if(!b.dataset.ask){b.dataset.ask=1;b.textContent="مطمئنی؟";setTimeout(()=>{delete b.dataset.ask;b.textContent="🔄 ریست"},3000);return}s={...fresh};save();render()}
+let ac;
+function tone(list,len){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();
+list.forEach((f,i)=>{const t=ac.currentTime+i*.08,o=ac.createOscillator(),g=ac.createGain();o.type="triangle";o.frequency.value=f;
+g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+len)})}catch(e){}}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||(b.closest("#shop")&&b.textContent!=="✖"))return;tone([700],.06)},true);
+let air=null;
+function breathSound(on){try{
+if(!on){if(air){air.stop();air=null}return}
+if(air)return;ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();
+const buf=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate),d=buf.getChannelData(0);
+for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(Math.sin(Math.PI*i/d.length),2);
+const f=ac.createBiquadFilter(),g=ac.createGain();air=ac.createBufferSource();air.buffer=buf;air.loop=true;
+f.type="bandpass";f.frequency.value=600;f.Q.value=.7;g.gain.value=.25;air.connect(f);f.connect(g);g.connect(ac.destination);air.start();
+}catch(e){}}
+let song=null,step=0,track=1;
+const tracks=[
+{ms:115,r:[110,87.3,130.8,98],m:[4,0,6,4,8,0,6,0],w:"triangle",kick:4},
+{ms:100,r:[82.4,82.4,98,110],m:[8,8,0,6,8,0,9,6],w:"square",kick:4},
+{ms:170,r:[130.8,110,87.3,98],m:[4,5,6,8,6,5,0,0],w:"sine",kick:8},
+{ms:135,r:[73.4,87.3,65.4,98],m:[6,0,0,8,0,9,0,4],w:"sawtooth",kick:4},
+{ms:90,r:[146.8,174.6,130.8,196],m:[4,6,8,6,9,6,8,5],w:"triangle",kick:2}];
+function note(f,len,vol,type){const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+if(f===150)o.frequency.exponentialRampToValueAtTime(45,t+len);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+len)}
+function startSong(){if(song||!track)return;const k=tracks[track-1];try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){return}
+song=setInterval(()=>{if(document.hidden)return;const i=step++%32,root=k.r[Math.floor(i/8)];
+if(i%k.kick===0)note(150,.18,.18,"sine");
+if(i%4===2)note(6000,.03,.012,"square");
+if(i%2===0)note(root,.2,.05,"sawtooth");
+const m=k.m[i%8];if(m)note(root*m,.22,k.w==="square"||k.w==="sawtooth"?.015:.035,k.w)},k.ms)}
+const mb=document.createElement("button");mb.textContent="🎵 آهنگ ۱";mb.style.cssText="position:absolute;top:6px;left:50%;transform:translateX(-50%);z-index:4;white-space:nowrap";
+mb.onclick=()=>{track=(track+1)%6;clearInterval(song);song=null;step=0;startSong();mb.textContent=track?"🎵 آهنگ "+track.toLocaleString("fa"):"🔇 آهنگ: خاموش"};
+$("characterBox").appendChild(mb);
+document.addEventListener("click",e=>{if(e.target!==mb)startSong()});
+const R=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`,C=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`,P=(d,c)=>`<path d="${d}" fill="${c}"/>`;
+const tree=(x,y)=>R(x-7,y,14,70,"#5a3a22")+C(x,y-15,42,"#2f7d43")+C(x-25,y+8,28,"#388e4d")+C(x+25,y+8,28,"#27693a");
+const T=(x,y,t,c,z)=>`<text x="${x}" y="${y}" fill="${c}" font-size="${z}" font-family="Tahoma" font-weight="bold" text-anchor="middle">${t}</text>`,
+sign=()=>"",L=(x1,y1,x2,y2,c,w)=>`<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
+const scenes=[["ساده",""],
+["طبیعت",R(0,0,400,500,"#79c4f2")+C(310,95,34,"#ffdf5d")+P("M-20 320L100 120L220 320Z","#5d7690")+P("M68 173L100 120L132 173L115 163L100 180L85 163Z","#fff")+P("M150 320L280 160L420 320Z","#4a627c")+R(0,315,400,185,"#4fa24c")+P("M230 315C150 370 330 410 230 500H360C420 420 250 370 270 315Z","#3fa9e0")+L(70,80,85,70,"#234",3)+L(85,70,100,80,"#234",3)+tree(40,300)+tree(100,335)+tree(365,305)+C(60,440,6,"#ff5d7a")+C(90,465,6,"#ffe14d")+C(380,450,6,"#fff")],
+["باشگاه",R(0,0,400,500,"#262b36")+R(0,370,400,130,"#14161b")+R(10,190,120,170,"#6f8aa6")+R(270,190,120,170,"#6f8aa6")+L(30,340,100,210,"#fff5",8)+L(20,215,380,215,"#d7dce2",9)+[45,70,330,355].map((x,i)=>R(x-9,i===0||i===3?188:178,18,i===0||i===3?54:74,"#0b0c0f")).join("")+[[20,300],[20,355],[300,300],[300,355]].map(([x,y])=>R(x-5,y+17,90,7,"#9aa0aa")+[x+5,x+48].map(a=>R(a,y,10,32,"#e0e4ea")+R(a+10,y+12,13,8,"#aaa")+R(a+23,y,10,32,"#e0e4ea")).join("")).join("")+L(65,0,65,110,"#999",4)+R(40,105,50,130,"#b3202e")+[310,345,380].map((x,i)=>C(x,385,20+i*3,"#0b0c0f")+C(x,385,6,"#999")).join("")+[60,340].map(x=>R(x-45,431,90,9,"#ccc")+R(x-57,408,18,56,"#000")+R(x+39,408,18,56,"#000")).join("")],
+["خانه",R(0,0,400,500,"#e3c9a6")+R(0,360,400,140,"#9a6638")+[390,420,450,480].map(y=>L(0,y,400,y,"#6b4322",2)).join("")+R(20,130,105,120,"#fff")+R(27,137,91,106,"#8fd0f0")+L(72,137,72,243,"#fff",6)+P("M15 125H45Q35 200 15 255Z","#c0392b")+P("M130 125H100Q110 200 130 255Z","#c0392b")+R(265,190,120,75,"#111")+R(272,197,106,61,"#3aa0d8")+R(275,270,100,55,"#6b4322")+R(10,320,120,50,"#2f7f83")+R(0,350,140,50,"#276b6f")+L(170,0,170,110,"#555",3)+P("M145 135L157 105H183L195 135Z","#ffd75a")+R(355,360,30,40,"#b85c38")+C(370,340,28,"#2f7d43")+`<ellipse cx="200" cy="450" rx="120" ry="28" fill="#a93e4c"/>`],
+["پارک",R(0,0,400,500,"#aee0f7")+C(80,90,26,"#fff")+C(110,92,34,"#fff")+C(140,94,22,"#fff")+R(0,320,400,180,"#6fc25a")+P("M180 320H220L340 500H60Z","#e2cd9d")+tree(45,280)+tree(355,270)+sign("پارک 🌳","#2e7d32")+`<ellipse cx="75" cy="420" rx="62" ry="18" fill="#9aa7b0"/><ellipse cx="75" cy="415" rx="50" ry="12" fill="#4fc3f7"/>`+L(75,415,75,365,"#9aa7b0",8)+L(75,365,45,400,"#4fc3f7",4)+L(75,365,105,400,"#4fc3f7",4)+[385,402].map(y=>R(270,y,115,11,"#8a532c")).join("")+R(280,413,9,35,"#333")+R(365,413,9,35,"#333")+L(300,330,300,200,"#333",7)+C(300,195,14,"#ffe680")],
+["گاراژ خانگی",R(0,0,400,500,"#8b6f5a")+R(55,120,290,250,"#c9cdd2")+[0,1,2,3,4,5,6].map(i=>L(55,155+i*32,345,155+i*32,"#80858c",4)).join("")+sign("گاراژ 🔧","#37474f")+R(0,370,400,130,"#56565a")+L(20,200,20,260,"#ddd",8)+C(20,195,10,"#ddd")+L(38,205,38,265,"#f2a93b",8)+R(27,190,24,18,"#333")+R(0,290,55,80,"#c92a3d")+[310,330,350].map(y=>L(10,y,45,y,"#fff8",3)).join("")+[[365,440],[360,395],[367,350]].map(([x,y])=>C(x,y,30,"#111")+C(x,y,12,"#999")).join("")+R(20,420,55,60,"#2e6da4")+R(20,438,55,6,"#fff6")]];
+const bb=wbtn("🏞️ منظره","position:absolute;top:6px;left:calc(50% + 42px);transform:translateX(-50%);z-index:4;white-space:nowrap",()=>{s.bg=(s.bg+1)%6;save();bb.textContent="📍 "+scenes[s.bg][0]});
+function wbtn(t,css,fn){const b=document.createElement("button");b.textContent=t;b.style.cssText=css;b.onclick=fn;return b}
+mb.style.left="calc(50% - 42px)";$("characterBox").appendChild(bb);
+if(s.bg)bb.textContent="📍 "+scenes[s.bg][0];
+let shown=0;setInterval(()=>{if(shown===s.bg)return;shown=s.bg;$("characterBox").style.background=shown?`url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" preserveAspectRatio="xMidYMax slice">'+scenes[shown][1]+"</svg>")}") center bottom/cover`:""},200);
+const wd=document.createElement("div");
+wd.style.cssText="display:none;position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:460px;margin:auto;z-index:6;grid-template-columns:1fr 1fr;gap:6px;background:#1c2431ee;border:1px solid #53627a;border-radius:14px;padding:10px";
+const wx=wbtn("✖","grid-column:1/-1;justify-self:end;width:36px;height:36px;border-radius:50%;background:#e01e37",()=>wd.style.display="none");
+wx.setAttribute("aria-label","بستن");wd.appendChild(wx);
+document.querySelectorAll(".side").forEach(side=>{[...side.children].forEach(b=>wd.appendChild(b));side.remove()});
+document.body.appendChild(wd);
+const items2=[...wd.children].slice(1);
+wx.style.gridColumn="2";
+const zero=wbtn("","grid-column:1;justify-self:start;align-self:center;background:#555f70;min-height:36px",null);wd.insertBefore(zero,wx);
+const zeros=[["🚫 بدون لباس",()=>{s.clothesOn=false;s.shoe=0}],["🚫 بدون چهره",()=>{s.hairIndex=6;s.facialHairMode=0}],["🚫 بدون اکسسوری",()=>{s.glasses=s.neck=s.hat=s.hband=0}]];
+[["👕<br>لباس",0,4,"#1676d2"],["🧔<br>چهره",8,10,"#7b39b8"],["🕶️<br>اکسسوری",4,8,"#8a6d12"]].forEach(([t,from,to,color],n)=>{
+const c=wbtn("","position:absolute;left:5px;top:"+(5+n*67)+"px;width:60px;height:60px;border-radius:50%;z-index:4;background:"+color,()=>{items2.forEach((b,i)=>b.style.display=i>=from&&i<to&&i!==2?"":"none");zero.textContent=zeros[n][0];zero.onclick=()=>{zeros[n][1]();save()};wd.style.display="grid"});
+c.innerHTML=t;$("characterBox").appendChild(c)});
+let holding=false,low=0;const held=new Set();
+document.querySelectorAll(".breath").forEach(b=>{b.onpointerdown=()=>{held.add(b);holding=held.size===2;breathSound(holding)};
+["pointerup","pointercancel","pointerleave"].forEach(n=>b.addEventListener(n,()=>{held.delete(b);holding=false;breathSound(false)}))});
+setInterval(()=>{
+let r=s.glutamine?12:8;if(holding)r*=2;if(s.health<=30)r*=.4;if(s.fat>75)s.health=Math.max(0,s.health-.005);
+s.energy=clamp(s.energy+r/4,0,300);
+for(const k of["creatine","protein","glutamine","burner"])s[k]=Math.max(0,s[k]-.5);
+const h=Math.min(s.boost,.02,100-s.health);s.boost-=h;s.health+=h;
+if(s.health<=30){s.muscle=Math.max(0,s.muscle-.005);if(++low%24===1){say("⚠️ مریض شدی؛ عضله آرام می‌سوزد");if(s.muscle>0)pop("💔 عضله -0.120","#ff5360")}}else low=0;
+render();save();
+},250);
+render();
+</script>
+<!-- BODY CLICKER 3D: کل این فایل را درست قبل از </body> بچسبانید -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+addEventListener("load",()=>{
+if(!window.THREE)return; // بدون اینترنت، همان شخصیت دوبعدی می‌ماند
+const box=document.getElementById("characterBox"),svg=box&&box.querySelector("svg");
+if(!svg){alert("این فایل به‌تنهایی اجرا نمی‌شود؛ آن را داخل فایل بازی، قبل از </body> بچسبانید.");return}
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true})}catch(e){return}
+svg.style.display="none";
+const cv=renderer.domElement;
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+box.appendChild(cv);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,1,.1,50);
+cam.position.set(0,2.4,9.3);cam.lookAt(0,2,0);
+scene.add(new THREE.HemisphereLight(0xdde8ff,0x302420,.85));
+const sun=new THREE.DirectionalLight(0xffffff,.75);sun.position.set(3,5,4);scene.add(sun);
+
+const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.7});
+const skin=mat("#d59a76"),shirt=mat("#2580bb"),sleeve=mat("#2580bb"),fore=mat("#d59a76"),
+pants=mat("#303c4c"),shin=mat("#303c4c"),hairM=mat("#211915"),dark=mat("#211b18"),lip=mat("#743e35"),chestM=mat("#2580bb");
+const ball=new THREE.SphereGeometry(1,24,18);
+function orb(p,m,x,y,z,sx,sy,sz){
+const o=new THREE.Mesh(ball,m);o.position.set(x,y,z);o.scale.set(sx,sy||sx,sz||sx);p.add(o);return o;
+}
+function tube(p,m,top,bottom,h,y){
+const o=new THREE.Mesh(new THREE.CylinderGeometry(top,bottom,h,20),m);o.position.y=y;p.add(o);return o;
+}
+const man=new THREE.Group();scene.add(man);
+const lathe=p=>new THREE.LatheGeometry(new THREE.SplineCurve(p.map(a=>new THREE.Vector2(a[0],a[1]))).getPoints(28),32);
+function limb(p,m,a,b,h,y,bulge){const pts=[];for(let i=0;i<=8;i++){const u=i/8;pts.push([b+(a-b)*u+Math.sin(Math.PI*Math.pow(u,1.4))*bulge,(u-.5)*h])}
+const o=new THREE.Mesh(lathe(pts),m);o.position.y=y;p.add(o);return o}
+const floor=new THREE.Mesh(new THREE.CircleGeometry(1.2,40),new THREE.MeshBasicMaterial({color:0x080b10,transparent:true,opacity:.5}));
+floor.rotation.x=-Math.PI/2;scene.add(floor);
+
+/* پاها */
+const legs=[-1,1].map(s=>{
+const g=new THREE.Group();g.position.x=s*.27;man.add(g);
+limb(g,pants,.22,.135,.9,1.36,.035);orb(g,pants,0,.93,0,.17);
+limb(g,shin,.135,.075,.82,.53,.045);orb(g,skin,0,.08,.09,.13,.08,.25);
+return g;
+});
+/* تنه */
+const hips=orb(man,pants,0,1.83,0,.48,.27,.3);
+const torso=new THREE.Group();man.add(torso);
+const waist=tube(torso,shirt,.44,.42,.75,2.22);
+const upper=tube(torso,shirt,.56,.44,.62,2.86);
+waist.geometry=lathe([[.42,-.39],[.425,-.25],[.39,-.02],[.405,.18],[.44,.39]]);
+upper.geometry=lathe([[.44,-.31],[.475,-.18],[.53,-.02],[.565,.13],[.56,.24],[.5,.31]]);
+const top=orb(torso,shirt,0,3.14,0,.57,.18,.32);
+const pecs=[-1,1].map(s=>orb(torso,chestM,s*.23,2.92,.24,.25,.18,.12));
+const abs=[];
+for(let r=0;r<3;r++)for(const s of[-1,1])abs.push(orb(torso,shirt,s*.11,2.53-r*.17,.3,.095,.07,.05));
+const paunch=orb(torso,shirt,0,2.2,.1,.3);
+/* دست‌ها */
+const arms=[-1,1].map(s=>{
+const g=new THREE.Group();g.position.set(s*.68,3.08,0);g.rotation.z=s*.17;man.add(g);
+const delt=orb(g,sleeve,0,0,0,.22);
+const up=limb(g,sleeve,.155,.11,.74,-.34,.025);
+const bi=orb(g,sleeve,0,-.34,.03,.16,.25,.16);
+orb(g,fore,0,-.71,0,.13);limb(g,fore,.115,.068,.68,-1.02,.035);orb(g,skin,0,-1.42,0,.12,.15,.1);
+return{g,s,delt,up,bi};
+});
+/* سر و صورت */
+limb(man,skin,.14,.2,.36,3.34,-.02);
+const head=new THREE.Group();head.position.y=3.75;man.add(head);
+head.add(new THREE.Mesh(lathe([[.001,-.43],[.13,-.41],[.235,-.31],[.29,-.17],[.335,.02],[.34,.16],[.3,.3],[.19,.39],[.001,.42]]),skin));
+const eyeW=mat("#f4efe9"),whites=[-1,1].map(k=>orb(head,eyeW,k*.12,.04,.305,.068,.036,.03));
+limb(head,skin,.022,.045,.19,.0,0).position.z=.345;orb(head,lip,0,-.205,.3,.085,.022,.025);
+const eyes=[-1,1].map(s=>orb(head,dark,s*.12,.04,.31,.042));
+const brows=[];
+[-1,1].forEach(s=>{brows.push(orb(head,hairM,s*.12,.14,.31,.085,.022,.03));orb(head,skin,s*.34,0,0,.05,.1,.07)});
+orb(head,skin,0,-.06,.34,.05,.09,.07);
+const mouth=new THREE.Mesh(new THREE.TorusGeometry(.1,.018,8,20,Math.PI),lip);
+mouth.position.set(0,-.19,.31);head.add(mouth);
+const beard=new THREE.Group(),must=new THREE.Group();head.add(beard,must);
+orb(beard,hairM,0,-.32,.17,.2,.13,.15);
+[-1,1].forEach(s=>{orb(beard,hairM,s*.23,-.2,.14,.08,.17,.11);orb(must,hairM,s*.07,-.14,.33,.085,.033,.035)});
+const short=new THREE.Group(),curly=new THREE.Group(),long=new THREE.Group();head.add(short,curly,long);
+const cap=new THREE.Mesh(new THREE.SphereGeometry(1,24,16,0,Math.PI*2,0,Math.PI*.5),hairM);
+cap.scale.set(.37,.34,.37);cap.position.set(0,.13,-.02);cap.rotation.x=-.25;short.add(cap);
+for(let i=0;i<34;i++){
+const a=i*2.4,r=Math.sqrt(i/34)*.33;
+orb(curly,hairM,Math.cos(a)*r,.45-r*r*1.8,Math.sin(a)*r-.04,.1);
+}
+orb(long,hairM,0,-.1,-.2,.4,.55,.22);
+
+const thermo=new THREE.Group();head.add(thermo);thermo.position.set(.04,-.23,.34);thermo.rotation.set(1.25,0,-.75);
+tube(thermo,mat("#f4f2e8"),.022,.022,.34,.17);orb(thermo,mat("#e5323f"),0,.35,0,.045);
+const gold=mat("#f2c14e"),red=mat("#c92a3d");
+const specs=new THREE.Group(),shades=new THREE.Group(),capG=new THREE.Group(),band=new THREE.Group();head.add(specs,shades,capG,band);
+function ring(p,m,r,t,x,y,z){const o=new THREE.Mesh(new THREE.TorusGeometry(r,t,8,32),m);o.position.set(x,y,z);p.add(o);return o}
+[-1,1].forEach(s=>{ring(specs,dark,.085,.012,s*.12,.04,.37);orb(shades,dark,s*.12,.04,.37,.1,.072,.02)});
+[specs,shades].forEach(g=>orb(g,dark,0,.06,.375,.05,.012,.012));
+orb(capG,red,0,.25,-.02,.385,.25,.385);orb(capG,red,0,.22,.36,.22,.025,.2);
+ring(band,red,.34,.04,0,.19,0).rotation.x=Math.PI/2;
+const chain=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-.2,3.32,.14],[-.15,3.1,.37],[0,2.9,.46],[.15,3.1,.37],[.2,3.32,.14]].map(p=>new THREE.Vector3(...p))),32,.025,8),gold);torso.add(chain);
+const brief=mat("#1f4e8c"),cuffs=legs.map(l=>tube(l,brief,.245,.222,.24,1.66));
+const sweatM=mat("#74dfff"),drops=[[-.24,.2,.27],[.26,.14,.26],[-.3,-.05,.2],[.3,-.1,.2]].map(p=>orb(head,sweatM,p[0],p[1],p[2],.028,.05,.028));
+const quads=legs.map(l=>orb(l,pants,0,1.38,.05,.17,.32,.17)),calves=legs.map(l=>orb(l,shin,0,.64,-.01,.13,.24,.13));
+const pair=f=>[-1,1].map(f);
+const traps=pair(s=>orb(torso,shirt,s*.2,3.2,-.08,.17)),lats=pair(s=>orb(torso,shirt,s*.25,2.78,-.24,.15)),love=pair(s=>orb(torso,shirt,s*.36,2.15,-.08,.1)),
+glutes=pair(s=>orb(man,pants,s*.19,1.78,-.18,.2)),hams=legs.map(l=>orb(l,pants,0,1.36,-.07,.16,.3,.15));
+const white=mat("#eef0f4"),blue=mat("#2467d8"),leather=mat("#4a2a18");leather.roughness=.25;
+const shoes=legs.map(l=>{const a=new THREE.Group(),b=new THREE.Group(),c=new THREE.Group();l.add(a,b,c);
+orb(a,white,0,.12,.1,.17,.12,.31);orb(a,blue,0,.04,.1,.185,.05,.33);orb(a,blue,0,.2,.15,.08,.04,.13);
+orb(b,blue,0,.015,.1,.17,.035,.31);const st=new THREE.Mesh(new THREE.TorusGeometry(.13,.03,8,20,Math.PI),dark);st.position.set(0,.05,.17);b.add(st);
+orb(c,leather,0,.12,.11,.165,.11,.33);orb(c,dark,0,.035,.1,.175,.04,.34);return[a,b,c]});
+const wings=pair(s=>{const o=orb(torso,shirt,0,2.74,-.03,.1);o.rotation.z=-s*.44;return o});
+const moh=new THREE.Group(),afro=new THREE.Group(),goat=new THREE.Group();head.add(moh,afro,goat);
+for(let i=0;i<7;i++)orb(moh,hairM,0,.45-Math.abs(i-2.5)*.035,.22-i*.085,.055,.13,.07);
+orb(afro,hairM,0,.3,-.08,.5,.4,.45);orb(goat,hairM,0,-.34,.24,.09,.12,.07);
+const phones=new THREE.Group(),ears=new THREE.Group();head.add(phones,ears);
+ring(phones,dark,.39,.03,0,.02,0).scale.y=1.12;[-1,1].forEach(k=>{orb(phones,red,k*.38,0,0,.07,.13,.11);orb(ears,gold,k*.37,-.11,.02,.035)});
+const watch=ring(arms[0].g,dark,.11,.035,0,-1.28,0);watch.rotation.x=Math.PI/2;
+const lineM=mat("#8a5540"),legLine=mat("#222"),lines=[];
+function cutLine(p,m,x,z,w,h){lines.push(orb(p,m,x,0,z,w,h,.05))}
+lats.forEach(o=>cutLine(o,lineM,0,-.99,.07,.75));traps.forEach(o=>cutLine(o,lineM,0,-.99,.07,.8));
+glutes.forEach(o=>cutLine(o,legLine,0,-.99,.05,.6));
+[...quads].forEach(o=>{cutLine(o,legLine,0,.99,.07,.75);cutLine(o,legLine,.6,.8,.05,.55)});
+[...hams,...calves].forEach(o=>cutLine(o,legLine,0,-.99,.08,.75));
+const spine=orb(torso,lineM,0,2.65,-.3,.018,.45,.02);
+const mm=mat("#d59a76"),lm=mat("#303c4c"),anat=[];
+function mus(p,m,x,y,z,a,b,c){const o=orb(p,m,x,y,z,a,b,c);anat.push({o,x,y,z,a,b,c});return o}
+legs.forEach((l,i)=>{const k=i?1:-1;
+mus(l,lm,k*.11,1.43,.09,.09,.33,.11);mus(l,lm,0,1.47,.16,.075,.3,.09);mus(l,lm,-k*.08,1.1,.11,.085,.15,.09);
+[-1,1].forEach(j=>{mus(l,lm,j*.075,1.36,-.15,.072,.3,.085);mus(l,lm,j*.062,.69,-.09,.07,.19,.085)})});
+[-1,1].forEach(j=>{mus(torso,mm,j*.085,2.42,-.29,.07,.34,.07);mus(torso,mm,j*.23,3,-.31,.17,.14,.09);mus(torso,mm,j*.27,2.7,-.27,.12,.28,.08);mus(torso,mm,j*.11,3.18,-.25,.11,.17,.08)});
+const steel=mat("#cfd3da"),iron=mat("#141417"),fores=[],bells=[];
+arms.forEach(a=>{const e=new THREE.Group();e.position.y=-.71;a.g.add(e);
+a.g.children.filter(c=>c!==e&&c.position.y<-.6).forEach(c=>{e.add(c);c.position.y+=.71});
+const d=new THREE.Group();d.position.set(0,-.73,.08);e.add(d);
+tube(d,steel,.03,.03,.46,0).rotation.z=Math.PI/2;
+[-1,1].forEach(k=>{const p=tube(d,iron,.13,.13,.1,0);p.rotation.z=Math.PI/2;p.position.x=k*.23});
+fores.push(e);bells.push(d);
+for(let i=0;i<4;i++)orb(e,skin,(i-1.5)*.052,-.86,.02,.026,.085,.03);
+orb(e,skin,-a.s*.11,-.74,.05,.032,.08,.035).rotation.z=-a.s*.6});
+let amt=0;
+/* چرخاندن با انگشت */
+let angle=0,drag=null;
+cv.style.cssText="position:absolute;top:30px;left:0;z-index:1;touch-action:none;cursor:grab";
+cv.onpointerdown=e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(drag!==null){angle+=(e.clientX-drag)*.012;drag=e.clientX}};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+
+let w=0,h=0,sm=null,sf=null;
+const up=upper.geometry.attributes.position,base=up.array.slice();
+function frame(t){
+requestAnimationFrame(frame);
+const nw=box.clientWidth,nh=box.clientHeight-118-(window.signH||0);
+if(nw!==w||nh!==h){w=nw;h=nh;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+/* همان متغیرهای بازی: عضله، چربی، سلامت، لباس و مو */
+if(sm===null){sm=muscle;sf=fat}sm+=(muscle-sm)*.03;sf+=(fat-sf)*.03;
+const f=sf/100,x=f-.5,m=Math.pow(Math.min(1,sm/300),.7),d=Math.min(1,sm/120);
+const cut=Math.max(0,Math.min(1,(.45-f)/.3)),extra=Math.max(0,x),
+belly=1+x*.6+extra*.3-d*.05*cut,o=outfits[outfitIndex],type=shirtOn?o.type:"none";
+const wk=belly*(1-m*.16*Math.max(0,1-extra*3)),kt=.93+m*.52+x*.1;
+waist.scale.set(wk,1,belly*.72);
+for(let i=0;i<up.count;i++)up.setX(i,base[i*3]*(wk+(kt-wk)*(base[i*3+1]/.62+.5)));
+up.needsUpdate=true;upper.scale.set(1,1,.62+m*.16+x*.14);
+top.scale.x=.57*kt;
+pecs.forEach(p=>{p.visible=sm>3;p.scale.z=.02+(m*.16+d*.05)*cut;p.position.z=.24+m*.07*cut+x*.08});
+abs.forEach(a=>{a.visible=d*cut>.1;a.position.z=.31*belly-.05+d*cut*.04;a.scale.z=.02+d*cut*.05});
+paunch.visible=extra>.01;const pr=.3+extra*.55;paunch.scale.set(pr,pr,pr*.92);paunch.position.set(0,2.25-extra*.15,.05+extra*.35);
+head.scale.set(.88*(1+extra*.3),.9,.88*(1+extra*.15));
+arms.forEach(a=>{
+const k=.9+m*.7+x*.25;
+a.g.position.x=a.s*(.56*kt+.11);
+a.delt.scale.setScalar(.18+m*.14);
+a.up.scale.set(k,1,k);
+a.bi.scale.set(.13*k+m*.04*cut,.25,.13*k+m*.06*cut);
+});
+legs.forEach(l=>{l.scale.x=l.scale.z=.95+m*.25+x*.25+extra*.3;l.position.x=Math.sign(l.position.x)*(.27+m*.08+extra*.1)});
+quads.forEach(q=>q.scale.set(.17+m*.11+extra*.12,.32+m*.04,.17+m*(.07+.07*cut)+extra*.12));
+calves.forEach(c=>c.scale.set(.12+m*.09+extra*.08,.24,.12+m*(.08+.05*cut)+extra*.08));
+hips.scale.x=.47+x*.18+extra*.2;
+
+shirt.color.set(shirtOn?o.color:"#d59a76");
+chestM.color.copy(shirt.color);
+sleeve.color.set(type==="tee"||type==="long"?o.color:"#d59a76");
+fore.color.set(type==="long"?o.color:"#d59a76");
+const pc=pantsOn?pantsOptions[pantsIndex].color:"#d59a76";
+pants.color.set(pc);shin.color.set(pc);
+hips.material=pantsOn?pants:brief;cuffs.forEach(c=>c.visible=!pantsOn);
+hairM.color.set(["#211915","#573523","#24160f","#38251e","#171717","#a77a3f","#38251e"][hairIndex]);
+short.visible=[0,1,3,4,5].includes(hairIndex);
+curly.visible=hairIndex===2;long.visible=hairIndex===3;
+const mode=facialHairModes[facialHairMode];
+beard.visible=!!mode.beard;must.visible=!!mode.mustache;
+
+/* حالت چهره و حرکت */
+const sick=health<=30,tired=energy<=100,happy=energy>200;
+mouth.rotation.z=sick||tired?0:Math.PI;mouth.position.y=sick||tired?-.23:-.18;
+mouth.scale.y=sick?1:tired?.6:happy?1.1:.15;
+brows.forEach((b,i)=>{const s=i?1:-1;b.rotation.z=sick?s*.4:tired?-s*.28:0;b.position.y=sick?.12:happy?.16:.14});
+drops.forEach((o,i)=>{o.visible=tired;o.position.y=[.2,.14,-.05,-.1][i]-((t/900+i*.3)%1)*.08});
+const blink=t%4000<130?.004:tired?.015:.028;eyes.forEach(e=>{e.scale.set(.03,blink,.02);e.position.z=.335});whites.forEach(e=>e.scale.y=blink*1.25);
+torso.scale.y=1+Math.sin(t/600)*.006;
+head.rotation.x=sick?.22:Math.sin(t/1400)*.02;
+man.rotation.x=sick?.07:0;
+const flex=document.getElementById("torso").classList.contains("workout-flex");
+arms.forEach(a=>a.g.rotation.z+=((a.s*(flex?.7:.17+m*.08))-a.g.rotation.z)*.15);
+man.rotation.y=angle;man.rotation.z=0;
+thermo.visible=health<=30;
+specs.visible=glasses===1;shades.visible=glasses===2;chain.visible=!!neck;capG.visible=!!hat;band.visible=!!hband;
+chain.scale.z=Math.max(1,upper.scale.z/.65);
+traps.forEach(o=>o.scale.set(.15+m*.13,.07+m*.11,.12+m*.08+extra*.1));
+lats.forEach((o,i)=>{const s=i?1:-1;o.position.x=s*(.22+m*.13);o.scale.set(.13+m*.15,.3+m*.06,.07+m*(.08+.08*cut)+extra*.15)});
+love.forEach((o,i)=>{o.visible=extra>.01;o.position.x=(i?1:-1)*wk*.38;o.scale.set(.08+extra*.3,.1+extra*.25,.1+extra*.4)});
+glutes.forEach(o=>{o.material=pantsOn?pants:brief;o.scale.setScalar(.19+m*.07+extra*.2)});
+hams.forEach(o=>o.scale.set(.16+m*.09+extra*.12,.3,.15+m*(.08+.05*cut)+extra*.12));
+const v=Math.min(1,m*1.6)*Math.max(0,1-extra*3);
+wings.forEach((o,i)=>{o.visible=v>.03;o.position.x=(i?1:-1)*(wk*.36+(kt*.5-wk*.36)*.6);o.scale.set(.05+v*.15,.3+v*.2,.1+v*.13)});
+shoes.forEach(g=>g.forEach((o,i)=>o.visible=shoe===i+1));
+const hs=[0,0,1,2,0,0,-1,3,4,0,1,2,3,4,3,1,2,4][hairIndex];
+short.visible=hs===0;curly.visible=hs===1;long.visible=hs===2;moh.visible=hs===3;afro.visible=hs===4;
+hairM.color.set(["#211915","#573523","#24160f","#38251e","#171717","#a77a3f","#38251e","#111","#24160f","#b23a2a","#d8c27a","#888b90","#2a52be","#573523","#7b3fb0","#e8e8e8","#a77a3f","#8a3b1e"][hairIndex]);
+goat.visible=!!facialHairModes[facialHairMode].goat;
+phones.visible=!!headphone;ears.visible=!!earring;watch.visible=!!wrist;
+lineM.color.copy(shirt.color).multiplyScalar(.6);legLine.color.copy(pants.color).multiplyScalar(.55);
+const show=m*(.35+.65*cut);lines.forEach(o=>o.visible=show>.08);spine.visible=show>.08;spine.position.z=-.31*belly-extra*.1;
+quads.forEach(q=>{q.scale.x*=1+m*.25;q.scale.z*=1+m*.25});calves.forEach(c=>{c.scale.x*=1+m*.3;c.scale.z*=1+m*.3});
+const grow=Math.min(1,m*1.5);lines.forEach(o=>o.visible=false);spine.visible=false;
+mm.color.copy(shirt.color).multiplyScalar(1.07);lm.color.copy(pants.color).multiplyScalar(pantsOn?1.25:1.04);
+anat.forEach(q=>{q.o.visible=grow>.06;const v=.55+grow*.5+cut*grow*.15,back=q.o.parent===torso;
+q.o.scale.set(q.a*v,q.b*(.85+grow*.15),q.c*v);q.o.position.z=q.z*(back?belly*(.9+m*.3):1+m*.15)});
+const an=window.anim,busy=an&&Date.now()<an.until;amt+=((busy?1:0)-amt)*.12;
+const act=an?an.type:"",ph=t/1000;
+bells.forEach(d=>d.visible=act==="lift"&&amt>.15);
+man.position.y=0;
+fores.forEach(e=>e.rotation.set(0,0,0));arms.forEach(a=>a.g.rotation.x=0);
+legs.forEach(l=>{l.rotation.set(0,0,0);l.position.y=0;l.position.z=0});
+if(amt>.02)arms.forEach((a,i)=>{const k=a.s,l=legs[i];
+if(act==="lift"){const c=(1-Math.cos(ph*5+i*Math.PI))/2;fores[i].rotation.x=-c*2.2*amt;a.g.rotation.x=-c*.25*amt}
+else if(act==="pose1"){a.g.rotation.z+=(k*1.6-a.g.rotation.z)*amt;fores[i].rotation.z=k*1.75*amt}
+else if(act==="pose2"){a.g.rotation.z+=(k*.85-a.g.rotation.z)*amt;fores[i].rotation.z=-k*1.6*amt}
+else if(act==="pose3"){a.g.rotation.z+=(k*2.65-a.g.rotation.z)*amt;fores[i].rotation.z=k*2.2*amt;
+if(i){const q=-.38*amt;l.rotation.x=q;l.position.y=1.8*(1-Math.cos(q));l.position.z=-1.8*Math.sin(q)}}
+else if(act==="turn"){man.rotation.y=angle+Math.min(1,(Date.now()-an.start)/2200)*Math.PI*2}
+else if(act==="stand"){}
+else if(act==="jack"){const c=(1-Math.cos(ph*8))/2,q=c*.32*k*amt;a.g.rotation.z=k*(.2+c*2.5*amt);
+l.rotation.z=q;l.position.x+=1.8*Math.sin(q);l.position.y=1.8*(1-Math.cos(q));man.position.y=Math.sin(c*Math.PI)*.16*amt}
+else{const w=Math.sin(ph*11+i*Math.PI),q=w*.55*amt;l.rotation.x=q;l.position.y=1.8*(1-Math.cos(q))+Math.max(0,-w)*.12*amt;l.position.z=-1.8*Math.sin(q);
+a.g.rotation.x=-q*1.3;fores[i].rotation.x=-1.4*amt;man.position.y=Math.abs(Math.cos(ph*11))*.09*amt}});
+if(amt>.02)man.rotation.x=0;
+renderer.render(scene,cam);
+}
+requestAnimationFrame(frame);
+});
+</script>
+<style>
+#msg{background:none;font-size:calc(14px*var(--k,1));text-shadow:0 0 3px #000,0 1px 4px #000;color:#fff;bottom:1px;white-space:nowrap}
+.panel{font-size:calc(9px*var(--k,1))}.actions button{font-size:calc(14px*var(--k,1))}
+.breath.on{background:#10b981;box-shadow:0 0 16px #34ffc0}
+.round{width:70px;height:70px;border-radius:50%!important;justify-self:center;font-size:calc(9px*var(--k,1))}
+</style><script>
+const extraKeys={shirtOn:1,pantsOn:1,headphone:0,earring:0,wrist:0,fed:100,amino:0};
+for(const k in extraKeys){fresh[k]=extraKeys[k];if(s[k]===undefined)s[k]=extraKeys[k];Object.defineProperty(window,k,{get:()=>s[k]})}
+["#8e1f5c","#0f766e","#ea580c","#4338ca","#65a30d","#111827","#f472b6","#0ea5e9"].forEach((color,i)=>outfits.push({color,type:["tee","long","vest","tank"][i%4]}));
+["#1d4ed8","#14532d","#7c2d12","#000000","#9ca3af","#be185d","#a16207"].forEach(color=>pantsOptions.push({color}));
+facialHairModes.push({beard:0,mustache:0,goat:1},{beard:0,mustache:1,goat:1},{beard:1,mustache:0,goat:1},{beard:1,mustache:1,goat:1});
+look=k=>{if(k==="o"){s.shirtOn=1;s.outfitIndex=(s.outfitIndex+1)%outfits.length}
+if(k==="p"){s.pantsOn=1;s.pantsIndex=(s.pantsIndex+1)%pantsOptions.length}
+if(k==="n")s.shirtOn=s.pantsOn=0;
+if(k==="h"){s.hairIndex=(s.hairIndex+1)%18;if(s.hairIndex===6)s.hairIndex=7}
+if(k==="b")s.facialHairMode=(s.facialHairMode+1)%8;save()};
+zeros[0][1]=()=>{s.shirtOn=s.pantsOn=s.shoe=0};
+zeros[2][1]=()=>{s.glasses=s.neck=s.hat=s.hband=s.headphone=s.earring=s.wrist=0};
+wd.style.gridTemplateColumns="repeat(4,1fr)";
+const xs=[["🎧 هدفون","headphone"],["💎 گوشواره","earring"],["⌚ ساعت","wrist"]].map(([t,k])=>{const b=wbtn(t,"background:#8a6d12;display:none",()=>{s[k]^=1;save()});wd.appendChild(b);return b});
+[...wd.children].forEach(b=>{if(b.textContent!=="✖"&&b!==zero)b.classList.add("round")});
+document.addEventListener("click",()=>setTimeout(()=>xs.forEach(b=>b.style.display=/اکسسوری|accessory/.test(zero.textContent)?"":"none")));
+items[0]=[["creatine","⚡ کراتین",40],["protein","🥛 پروتئین وی",45],["amino","🧬 آمینو",38],["glutamine","💧 گلوتامین",35],["burner","🔥 چربی‌سوز",40]];
+const info=["مصرف استقامت در تمرین و هوازی نصف می‌شود، پس دیرتر خسته می‌شوی.","هر تمرین ۶۰٪ عضلهٔ بیشتری می‌سازد.","جلوی عضله‌سوزی را تا حد زیادی می‌گیرد.","استقامت ۵۰٪ سریع‌تر برمی‌گردد.","هر هوازی ۵۰٪ چربی بیشتری می‌سوزاند."];
+items[1]=[["🥩 گوشت",26,.4,1.2,.2],["🍗 مرغ",20,.6,1.1,0],["🐟 ماهی",24,1.5,1,-.1],["🥚 تخم‌مرغ",12,.5,.7,0],["🫘 حبوبات",10,1,.4,-.1],["🥗 سالاد",8,1.8,0,-.4],["🥦 سبزیجات",9,1.8,0,-.3],["🍎 میوه",8,1.4,0,-.2],["🍕 پیتزا",16,-8,.1,2],["🍔 برگر",18,-9,.3,2.2],["🍟 سیب‌زمینی",12,-8,0,1.8]];
+openShop=t=>{const box=$("shop");box.innerHTML="";box.style.cssText="display:grid;grid-template-columns:"+(t?"repeat(3,1fr)":"1fr")+";align-content:start;gap:10px";
+const x=wbtn("✖","grid-column:1/-1;justify-self:end;width:38px;height:38px;border-radius:50%;background:#e01e37",()=>box.style.display="none");
+const note=document.createElement("b");note.style.cssText="grid-column:1/-1;text-align:center;min-height:20px;color:#ffd45c";note.textContent="💰 "+Math.floor(s.money);box.append(x,note);
+items[t].forEach((it,i)=>{const name=t?it[0]:it[1],price=t?it[1]:it[2],icon=name.split(" ")[0];
+const b=wbtn("","",()=>{if(s.money<price){note.textContent="❌ موجودی کمه!";tone([200],.2);return}
+s.money-=price;tone([1318,1760,2093],.12);
+if(t){s.health=clamp(s.health+it[2],-5,100);s.muscle=clamp(s.muscle+it[3]*.1,0,300);s.fat=clamp(s.fat+it[4],5,100);if(it[3]>=.4)s.fed=100}else s[it[0]]=100;
+note.textContent="✅ "+name+" | 💰 "+Math.floor(s.money);say(name+(t?" خوردی":" فعال شد"));render();save()});
+b.className="round";b.style.cssText="width:86px;height:86px";b.innerHTML=`<span style="font-size:24px">${icon}</span><br>${name.slice(icon.length+1)}<br>${price}💰`;
+if(t)box.appendChild(b);else{const row=document.createElement("div"),d=document.createElement("span");row.style.cssText="display:flex;align-items:center;gap:12px;background:#171e29;border-radius:14px;padding:5px 8px";b.style.cssText="flex:0 0 66px;width:66px;height:66px;font-size:9px;padding:0";b.querySelector("span").style.fontSize="17px";box.style.inset="8px";box.style.gap="6px";d.style.cssText="font-size:calc(12px*var(--k,1));line-height:1.6";d.textContent=info[i];row.append(b,d);box.appendChild(row)}})};
+work=()=>{const c=s.creatine?2.5:5;if(s.energy<c){say("خسته‌ای! نفس بگیر");return false}s.energy-=c;s.money+=2;s.workouts++;flex();return true};
+train=()=>{if(!work())return;const g=.08*(1-s.muscle/400)*(s.protein?1.6:1)*(s.health<=30?.3:1);
+s.muscle=clamp(s.muscle+g,0,300);s.fed=Math.min(100,s.fed+3);pop("💪 عضله +"+g.toFixed(3),"#65f0a6");render();save()};
+pop=(t,c)=>{const e=document.createElement("b");e.textContent=t;
+e.style.cssText=`position:absolute;top:${20+Math.random()*48}%;left:${6+Math.random()*52}%;z-index:4;pointer-events:none;white-space:nowrap;font-size:calc(14px*var(--k,1));color:${c};text-shadow:0 0 3px #000,0 1px 4px #000`;
+$("characterBox").appendChild(e);e.animate([{opacity:1},{opacity:0,transform:"translateY(-55px)"}],1100).onfinish=()=>e.remove()};
+const oldRender=render;render=()=>{oldRender();const c=$("stats").children[2];
+if(c)c.insertAdjacentHTML("beforeend",`<div style="display:flex;align-items:center;gap:4px;padding:0;background:none;font-size:.85em"><span>تا عضله‌سوزی</span><div style="flex:1;height:3px;padding:0;background:#000"><div style="height:3px;padding:0;width:${s.fed}%;background:${s.fed>25?"#4ade80":"#ef4444"}"></div></div></div>`)};
+let n=0;setInterval(()=>{s.fed=Math.max(0,s.fed-(s.amino>0?.025:.2));s.amino=Math.max(0,s.amino-.5);if(!s.fed&&s.muscle>0){s.muscle=Math.max(0,s.muscle-.003);if(++n%20===1)say("⚠️ عضله‌سوزی شروع شد! تمرین کن یا غذا بخور")}else if(s.fed>0&&s.fed<=25&&++n%20===1)say("⚠️ عضله‌سوزی نزدیکه! تمرین یا غذا")},250);
+scenes.splice(1,99,...[["شب شهر","#141b33",[0,1,2,3,4,5,6].map(i=>R(i*60,250+i*37%90,50,260,"#090d1c")+R(i*60+12,290+i*37%90,8,8,"#ffd75a")+R(i*60+30,330+i*23%70,8,8,"#ffd75a")).join("")+C(320,90,26,"#e8ecff")],
+["باشگاه","#1d1a22",R(0,380,400,120,"#0d0c10")+L(20,215,380,215,"#777",9)+[45,70,330,355].map(x=>R(x-9,180,18,70,"#000")).join("")+[310,360].map(y=>[20,58,312,350].map(x=>R(x,y,10,30,"#8b909a")+R(x+10,y+11,14,8,"#666")+R(x+24,y,10,30,"#8b909a")).join("")).join("")],
+["جنگل شب","#0f2226",C(80,90,24,"#dfe9d8")+R(0,390,400,110,"#0a1610")+[20,70,330,385].map(x=>P(`M${x} 170L${x-55} 390H${x+55}Z`,"#123524")).join("")+[[150,80],[250,130],[300,60],[40,190]].map(([x,y])=>C(x,y,2,"#fff")).join("")]].map(([t,c,d])=>[t,R(0,0,400,500,c)+d]));
+if(s.bg>3)s.bg=0;shown=-1;
+bb.onclick=()=>{s.bg=(s.bg+1)%4;save();bb.textContent="📍 "+scenes[s.bg][0]};bb.textContent="📍 "+scenes[s.bg][0];
+document.querySelectorAll(".breath").forEach(b=>{b.addEventListener("pointerdown",()=>b.classList.add("on"));["pointerup","pointercancel","pointerleave"].forEach(e=>b.addEventListener(e,()=>b.classList.remove("on")))});
+let k=1;try{k=+localStorage.getItem("bcfont")||1}catch(e){}
+const setK=v=>{k=v;document.documentElement.style.setProperty("--k",v);try{localStorage.setItem("bcfont",v)}catch(e){}};setK(k);
+const hd=document.querySelector("header"),[rb,title,exit]=hd.children;
+const menu=document.createElement("div");menu.style.cssText="display:none;position:fixed;top:60px;left:10px;z-index:7;flex-direction:column;gap:8px;background:#1c2431;border:1px solid #53627a;border-radius:12px;padding:10px";
+const fb=wbtn("🔤 سایز فونت","",()=>setK(k>=1.3?1:k+.15));menu.append(fb,rb);document.body.appendChild(menu);
+const gear=wbtn("🔧","font-size:17px",()=>menu.style.display=menu.style.display==="none"?"flex":"none");
+gear.setAttribute("aria-label","تنظیمات");hd.prepend(exit);hd.appendChild(gear);
+render();
+</script>
+<script>
+wx.style.cssText+=";grid-row:1;grid-column:3/5;justify-self:end";
+zero.style.cssText+=";grid-row:1;grid-column:1/3;justify-self:start";
+const gar=R(0,0,400,500,"#1b1a1c")+R(60,130,280,250,"#34373c")+[0,1,2,3,4,5,6].map(i=>L(60,165+i*32,340,165+i*32,"#1b1a1c",4)).join("")+R(0,380,400,120,"#101012")+R(0,290,55,90,"#5c1620")+L(20,200,20,265,"#777",8)+L(40,205,40,270,"#8a6a30",8)+[[365,440],[360,395],[367,350]].map(([x,y])=>C(x,y,30,"#000")+C(x,y,12,"#555")).join("");
+const gym=scenes[2][1];
+scenes.splice(0,99,["1",""],["2",gym],["3",gar]);
+const bgName=()=>bb.textContent="🖼️ "+(s.bg+1).toLocaleString(lang==="en"?"en":"fa");
+let lang="fa";try{lang=localStorage.getItem("bclang")||"fa"}catch(e){}
+if(s.bg>2)s.bg=0;shown=-1;bgName();
+setInterval(()=>{if(!s.bg)$("characterBox").style.background=""},300);
+bb.onclick=()=>{s.bg=(s.bg+1)%3;shown=-1;save();bgName()};
+const D=`مسیر تبدیل شدن به یک بدنساز حرفه‌ای=Road to becoming a pro bodybuilder|تا عضله‌سوزی=Until muscle loss|عضله‌سوزی نزدیکه! تمرین یا غذا=Muscle loss soon! Train or eat|عضله‌سوزی شروع شد! تمرین کن یا غذا بخور=Muscle loss started! Train or eat|مریض شدی؛ عضله آرام می‌سوزد=You are sick; muscle is slowly burning|خسته‌ای! نفس بگیر=Tired! Breathe|معاینه ۱۰۰ پول هزینه دارد=Checkup costs 100|معاینه کامل شد=Checkup done|سلامتت خوبه=Your health is fine|معاینه دکتر=Doctor|خرید مکمل=Supplements|رستوران=Restaurant|تمرین کن=Train|هوازی=Cardio|همزمان=Both|تمرین‌ها=Workouts|عضله‌سازی=Muscle|چربی بدن=Body fat|سلامت قلب=Heart health|استقامت=Stamina|پول=Money|لقب=Title|خروج=Exit|ریست=Reset|مطمئنی؟=Sure?|سایز فونت=Font size|زبان: فارسی=Language: English|آهنگ: خاموش=Music: off|آهنگ=Music|بدون اکسسوری=No accessory|بدون لباس=No clothes|بدون چهره=No hair|اکسسوری=Extras|ریش و سبیل=Beard|مدل مو=Hair|چهره=Face|لباس=Shirt|شلوار=Pants|کفش=Shoes|عینک=Glasses|گردن‌بند=Necklace|کلاه=Cap|هدبند=Headband|هدفون=Headphones|گوشواره=Earring|ساعت=Watch|خستگی کمتر=Less fatigue|عضلهٔ بیشتر=More muscle|ریکاوری سریع=Recovery|چربی‌سوزی=Fat burn|موجودی کمه=Not enough money|کراتین=Creatine|پروتئین وی=Whey|گلوتامین=Glutamine|چربی‌سوز=Burner|گوشت=Meat|مرغ=Chicken|ماهی=Fish|تخم‌مرغ=Eggs|حبوبات=Beans|سالاد=Salad|سبزیجات=Veggies|میوه=Fruit|پیتزا=Pizza|برگر=Burger|سیب‌زمینی=Fries|خوردی=eaten|فعال شد=active|عضله=Muscle|چربی=Fat|قلب=Heart|بی‌عرضه=Hopeless|تازه‌وارد=Newcomer|تازه‌کار=Rookie|مبتدی=Beginner|علاقه‌مند=Fan|ورزشکار جدی=Serious athlete|ورزشکار=Athlete|بدنساز آماتور=Amateur builder|بدنساز باتجربه=Seasoned builder|بدنساز=Bodybuilder|نیمه‌حرفه‌ای=Semi-pro|حرفه‌ای=Pro|قهرمان باشگاه=Gym champion|قهرمان شهر=City champion|قهرمان استان=State champion|قهرمان کشور=National champion|قهرمان آسیا=Asian champion|قهرمان جهان=World champion|مستر المپیا=Mr. Olympia|افسانه بدنسازی=Legend`
+.split("|").map(p=>p.split("=")).sort((a,b)=>b[0].length-a[0].length);
+const tr=t=>lang==="en"?D.reduce((x,[a,b])=>x.split(a).join(b),t):t;
+function walk(){const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){
+if(n.parentNode.tagName==="SCRIPT")continue;if(n.nodeValue!==n.out)n.fa=n.nodeValue;const o=tr(n.fa);if(n.nodeValue!==o)n.nodeValue=o;n.out=o}}
+new MutationObserver(walk).observe(document.body,{childList:true,characterData:true,subtree:true});
+const lb=wbtn("🌐 زبان: فارسی","",()=>{lang=lang==="fa"?"en":"fa";try{localStorage.setItem("bclang",lang)}catch(e){}bgName();walk()});
+menu.prepend(lb);
+document.head.insertAdjacentHTML("beforeend","<style>button,div,span,b,small{unicode-bidi:plaintext}</style>");
+walk();
+</script>
+<script>
+D.push(["مصرف استقامت هر کلیک نصف می‌شود","Each click costs half the stamina"],["عضلهٔ هر تمرین بیشتر می‌شود","More muscle per workout"],["استقامت سریع‌تر برمی‌گردد","Stamina recovers faster"],["هوازی چربی بیشتری می‌سوزاند","Cardio burns more fat"],["عضله‌سوزی خیلی دیرتر می‌شود","Muscle loss is far slower"],["آمینو","Amino"],["باشگاه","GYM"]);
+D.sort((a,b)=>b[0].length-a[0].length);
+scenes[1][1]=R(0,0,400,500,"#17151c")+R(0,120,400,5,"#ff2e4d")+[12,148,284].map(x=>R(x,140,104,190,"#2c3d52")+L(x+15,310,x+75,165,"#ffffff30",9)).join("")+R(0,360,400,140,"#0e0e11")+[0,80,160,240,320,400].map(x=>L(200+(x-200)*.45,360,x,500,"#26262b",2)).join("")
++L(55,190,55,430,"#c9202f",10)+L(345,190,345,430,"#c9202f",10)+L(10,235,390,235,"#cfd3da",8)+[30,48,352,370].map((x,i)=>R(x-7,i%3?198:207,14,i%3?74:56,"#050506")).join("")
++[325,370].map(y=>[8,330].map(x=>R(x,y+24,64,6,"#666")+[x+2,x+34].map(a=>R(a,y,8,24,"#d5d9e0")+R(a+8,y+9,12,6,"#999")+R(a+20,y,8,24,"#d5d9e0")).join("")).join("")).join("")+R(90,392,70,14,"#8e1d2b")+L(100,406,95,435,"#888",6)+L(150,406,155,435,"#888",6)+[300,322].map(x=>C(x,440,22,"#050506")+C(x,440,6,"#aaa")).join("");
+const gs=document.createElement("b");gs.style.cssText="position:absolute;top:38px;left:0;right:0;margin:auto;width:max-content;padding:2px 24px;border:2px solid #ff2e4d;border-radius:8px;color:#fff;font-size:20px;letter-spacing:0;text-shadow:0 0 8px #ff2e4d;box-shadow:0 0 10px #ff2e4d;background:#14101699;z-index:2";
+gs.textContent="باشگاه";$("characterBox").appendChild(gs);
+setInterval(()=>{const on=s.bg===1;gs.style.display=on?"":"none";window.signH=on?36:0;const c=$("characterBox").querySelector("canvas");if(c)c.style.top=(on?66:30)+"px"},200);
+shown=-1;walk();
+</script>
+<script>
+const train0=train,cardio0=cardio;let turn=0;
+train=()=>{const n=s.workouts;train0();if(s.workouts>n)window.anim={type:"lift",until:Date.now()+1800}};
+cardio=()=>{const n=s.workouts;cardio0();if(s.workouts>n){if(!window.anim||Date.now()>window.anim.until)turn++;
+window.anim={type:turn%2?"jack":"run",until:Date.now()+1800}}};
+const ask=document.createElement("div");ask.style.cssText="display:none;position:fixed;top:30%;left:20px;right:20px;max-width:360px;margin:auto;z-index:9;grid-template-columns:1fr 1fr;gap:10px;background:#1c2431;border:2px solid #38bdf8;border-radius:14px;padding:14px;text-align:center;line-height:2";
+const q=document.createElement("b");q.style.gridColumn="1/-1";
+const heal=()=>{s.health=80;render();save();say("🩺 معاینه کامل شد")};
+ask.append(q,wbtn("✅ بله","background:#168d66;font-size:15px",()=>{ask.style.display="none";s.money=0;heal()}),wbtn("❌ خیر","background:#c52e43;font-size:15px",()=>ask.style.display="none"));
+document.body.appendChild(ask);
+doctor=()=>{if(s.health>=80)return say("سلامتت خوبه");
+if(s.money>=100){s.money-=100;return heal()}
+q.textContent="پول معاینه نداری! از بابات پول می‌گیری؟ 💰 "+Math.ceil(100-s.money);ask.style.display="grid"};
+D.push(["پول معاینه نداری! از بابات پول می‌گیری؟","No money for the checkup! Borrow from dad?"],["بله","Yes"],["خیر","No"],
+["هر تمرین و هوازی نصف استقامت می‌گیرد.","Workouts cost half the stamina."],["عضلهٔ هر تمرین ۶۰٪ بیشتر می‌شود.","60% more muscle per workout."],["ریکاوری استقامت ۵۰٪ سریع‌تر می‌شود.","Stamina recovers 50% faster."],["هر هوازی ۵۰٪ چربی بیشتر می‌سوزاند.","Cardio burns 50% more fat."],["نوار عضله‌سوزی بسیار آهسته‌تر کم می‌شود.","Muscle-loss bar drains much slower."],["مدت: ۵۰ ثانیه","Lasts 50 s"]);
+D.sort((a,b)=>b[0].length-a[0].length);
+</script>
+<script>
+fresh.comp=0;if(s.comp===undefined)s.comp=0;
+const WAIT=5*60*1000,cb=wbtn("🏆","",()=>{const left=s.comp+WAIT-Date.now();
+if(staging){res.style.display="flex";return}
+if(left>0)return show("⏳ مسابقهٔ بعدی: "+clock(left));
+if(s.muscle<1)return show("اول کمی عضله بساز!");
+const place=Math.max(1,10-Math.floor(s.muscle/300*9)),prize=[300,200,150,40,25][place-1]||0;
+if(staging)return;staging=true;s.comp=Date.now();save();
+const close=res.children[1];close.style.display="none";
+["🚶 ورود به صحنه...","💪 در حال فیگور گرفتن: جلو بازو","🦅 در حال فیگور گرفتن: زیر بغل","🦵 در حال فیگور گرفتن: پا","👨‍⚖️ داورها در حال بررسی عضلات...","📝 داورها امتیاز می‌دهند...","🥁 و نتیجه..."].forEach((t,n)=>setTimeout(()=>{show(t);tone([440+n*40],.1);window.anim={type:["run","pose1","pose2","pose3","turn","stand","stand"][n],start:Date.now(),until:Date.now()+2200}},n*2200));
+setTimeout(()=>{staging=false;s.money+=prize;save();render();close.style.display="";
+show((place<4?["🥇","🥈","🥉"][place-1]:"🎖️")+" مقام "+place+" از ۱۰"+(prize?" | جایزه: "+prize+" 💰":" | بدون جایزه"));party()},7*2200)});
+let staging=false;
+function cheer(sec){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();
+const len=ac.sampleRate*sec,buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);
+for(let c=0;c<sec*90;c++){const at=Math.floor(Math.random()*(len-900));for(let i=0;i<900;i++)d[at+i]+=(Math.random()*2-1)*Math.exp(-i/160)*.5}
+for(let i=0;i<len;i++)d[i]=(d[i]+(Math.random()*2-1)*.08)*Math.min(1,i/8000,(len-i)/(ac.sampleRate*1.2));
+const src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);src.start();
+for(let n=0;n<14;n++){const t=ac.currentTime+Math.random()*(sec-1.5),o=ac.createOscillator(),g=ac.createGain(),f=350+Math.random()*350;o.type="sawtooth";
+o.frequency.setValueAtTime(f,t);o.frequency.linearRampToValueAtTime(f*1.6,t+.35);o.frequency.linearRampToValueAtTime(f*1.2,t+.8);
+g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.035,t+.15);g.gain.linearRampToValueAtTime(.001,t+.8);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.85)}
+}catch(e){}}
+function party(){cheer(6);const list=["🌸","🌹","🌼","🎀","🎗️","🎊","🏵️"];
+for(let i=0;i<70;i++){const e=document.createElement("span");e.textContent=list[i%list.length];
+e.style.cssText=`position:fixed;top:-30px;left:${Math.random()*95}%;font-size:${14+Math.random()*14}px;z-index:10;pointer-events:none`;document.body.appendChild(e);
+e.animate([{transform:"translate(0,0) rotate(0)"},{transform:`translate(${Math.random()*80-40}px,110vh) rotate(${Math.random()*720-360}deg)`}],{duration:2500+Math.random()*2000,delay:Math.random()*2000,fill:"forwards"}).onfinish=()=>e.remove()}}
+cb.setAttribute("aria-label","مسابقه");
+const clock=ms=>Math.floor(ms/60000)+":"+String(Math.floor(ms/1000)%60).padStart(2,"0");
+const res=document.createElement("div");res.style.cssText="display:none;position:fixed;top:32%;left:20px;right:20px;max-width:360px;margin:auto;z-index:9;flex-direction:column;gap:12px;background:#1c2431;border:2px solid #fbbf24;border-radius:14px;padding:16px;text-align:center;font-size:16px";
+const rt=document.createElement("b");res.append(rt,wbtn("✖","align-self:center;width:38px;height:38px;border-radius:50%;background:#e01e37",()=>res.style.display="none"));document.body.appendChild(res);
+function show(t){rt.textContent=t;res.style.display="flex"}
+document.head.insertAdjacentHTML("beforeend","<style>.gold{background:#d69e12!important;animation:gold .6s infinite alternate}@keyframes gold{to{box-shadow:0 0 18px 4px #ffd54a;filter:brightness(1.4)}}header h1{font-size:14px}</style>");
+hd.insertBefore(cb,hd.children[1]);
+setInterval(()=>{const left=s.comp+WAIT-Date.now(),ready=left<=0;cb.classList.toggle("gold",ready);cb.style.opacity=ready?1:.4;
+const t=ready?"🏆 مسابقه":"🏆 "+clock(left);if(cb.fa0!==t){cb.fa0=t;cb.textContent=t}},500);
+D.push(["مسابقهٔ بعدی","Next contest"],["ورود به صحنه","Walking on stage"],["در حال فیگور گرفتن: جلو بازو","Posing: biceps"],["در حال فیگور گرفتن: زیر بغل","Posing: lats"],["در حال فیگور گرفتن: پا","Posing: legs"],["داورها در حال بررسی عضلات","Judges are checking muscles"],["داورها امتیاز می‌دهند","Judges are scoring"],["و نتیجه","And the result"],["مسابقه","Contest"],["اول کمی عضله بساز!","Build some muscle first!"],["مقام","Place"],["از ۱۰","of 10"],["جایزه","Prize"],["بدون جایزه","No prize"],
+["مصرف استقامت در تمرین و هوازی نصف می‌شود، پس دیرتر خسته می‌شوی.","Halves stamina cost, so you tire later."],["هر تمرین ۶۰٪ عضلهٔ بیشتری می‌سازد.","60% more muscle per workout."],["جلوی عضله‌سوزی را تا حد زیادی می‌گیرد.","Strongly slows muscle loss."],["استقامت ۵۰٪ سریع‌تر برمی‌گردد.","Stamina recovers 50% faster."],["هر هوازی ۵۰٪ چربی بیشتری می‌سوزاند.","Cardio burns 50% more fat."]);
+D.sort((a,b)=>b[0].length-a[0].length);
+</script>
+<script>
+fresh.energy=300;fresh.worn=0;if(!s.layers){s.energy=300;s.layers=1}fresh.layers=1;if(s.worn===undefined)s.worn=0;
+const train1=train;train=()=>{if(!s.worn)train1()};
+const tb=document.querySelector('.actions button');
+setInterval(()=>{if(s.energy<5&&!s.worn){s.worn=1;say("🥵 تمرین‌زده شدی! استراحت کن")}
+if(s.worn){if(s.energy>=100)s.worn=0;else{s.health=Math.max(0,s.health-.1);if(!$("msg").textContent)say("🥵 تمرین‌زده شدی! استراحت کن")}}
+tb.disabled=!!s.worn;tb.style.opacity=s.worn?.35:1},250);
+D.push(["تمرین‌زده شدی! استراحت کن","Overtrained! Rest"]);D.sort((a,b)=>b[0].length-a[0].length);render();
+</script>
+<script>
+const render1=render;render=()=>{render1();const t=$("stats").querySelector(".track");if(t)t.style.background=s.energy>200?"#facc15":s.energy>100?"#ef4444":""};
+const wn=document.createElement("b");wn.textContent="⚠️ داری تمرین‌زده می‌شی!";
+wn.style.cssText="display:none;position:absolute;top:35%;left:0;right:0;margin:auto;width:max-content;max-width:94%;padding:8px 16px;border-radius:10px;background:#dc1632;border:2px solid #ffb3bd;color:#fff;font-size:15px;z-index:5;pointer-events:none";
+$("characterBox").appendChild(wn);
+wn.animate([{opacity:1,boxShadow:"0 0 18px #ff1f3d"},{opacity:.3,boxShadow:"0 0 0 #ff1f3d"}],{duration:450,iterations:Infinity,direction:"alternate"});
+setInterval(()=>wn.style.display=!s.worn&&s.energy<=35?"":"none",150);
+D.push(["داری تمرین‌زده می‌شی!","You are about to overtrain!"]);D.sort((a,b)=>b[0].length-a[0].length);render();
+</script>
+</body></html>
